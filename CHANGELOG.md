@@ -4,13 +4,13 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.0.3] - 2026-12-26
 
 ### Fixed
 - `gramps_query` and `gramps_count` failed with `422 query: gql: Unknown field.` on Gramps Web API
-  3.26 and newer, which removed the GQL language. Both now use its replacement, GOQL. (#11)
+  3.26 and newer, which removed the GQL language. Both now use its replacement, GOQL. (#11, #12)
 - Error messages from newer Gramps Web versions include the actual cause (e.g. the column of a syntax
-  error, or the valid field names), not just "Invalid MatchesQuery expression". (#11)
+  error, or the valid field names), not just "Invalid MatchesQuery expression". (#12)
 
 ### Changed
 - **Breaking:** `gramps_query` and `gramps_count` take a `goql` argument instead of `gql`, and the
@@ -57,5 +57,6 @@ First public release.
 - Multi-arch (`linux/amd64`, `linux/arm64`) container image published to GHCR.
 - Offline unit tests, plus Live (local Docker stack) and Demo (`demo.grampsweb.org`) test tiers.
 
+[0.0.3]: https://github.com/zankul/gramps-mcp-dotnet/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/zankul/gramps-mcp-dotnet/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/zankul/gramps-mcp-dotnet/releases/tag/v0.0.1
