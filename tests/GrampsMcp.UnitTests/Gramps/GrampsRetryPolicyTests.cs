@@ -87,15 +87,15 @@ public class GrampsRetryPolicyTests
 
     /// <summary>
     /// Pins the timeouts configured in AddGrampsClient against the library defaults (10s attempt /
-    /// 30s total), which are too short for GQL-backed calls (gramps_query/gramps_count) measured
-    /// at 10-15s per call (docs/PLAN.md) — see issue #57. Resolving the named options here also
+    /// 30s total), which can be too short for GOQL-backed calls (gramps_query/gramps_count) on a
+    /// large tree — see issue #57. Resolving the named options here also
     /// exercises the standard resilience handler's own startup validation (attempt timeout must be
     /// less than total timeout, and circuit breaker sampling duration must be at least double the
     /// attempt timeout), so a future edit that violates either constraint fails this test instead
     /// of failing silently until the app is started.
     /// </summary>
     [Fact]
-    public async Task AddGrampsClient_ConfiguresTimeoutsLongEnoughForGql()
+    public async Task AddGrampsClient_ConfiguresTimeoutsLongEnoughForGoql()
     {
         var apiHandler = new TestHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
         await using var provider = BuildProvider(apiHandler);

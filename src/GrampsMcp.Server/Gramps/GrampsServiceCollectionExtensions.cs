@@ -69,11 +69,11 @@ public static class GrampsServiceCollectionExtensions
                 };
 
                 // The library defaults (10s attempt / 30s total) are tuned for typical REST calls,
-                // but GQL-backed calls (gramps_query/gramps_count) are measured at 10-15s per call
-                // upstream (docs/PLAN.md) because GQL scans the whole database regardless of result
-                // size. A 10s attempt timeout cuts those off mid-flight, and since GET is retried
-                // (see ShouldHandle above), the aborted attempt then triggers a second full-database
-                // scan, compounding the cost until the 30s total budget also aborts. Give GQL enough
+                // but GOQL-backed calls (gramps_query/gramps_count) can be slow: they normally compile
+                // to SQL, but for an account without ViewPrivate Gramps Web evaluates every object in
+                // Python. A 10s attempt timeout could cut those off mid-flight, and since GET is
+                // retried (see ShouldHandle above), the aborted attempt would trigger a second scan,
+                // compounding the cost until the 30s total budget also aborts. Give GOQL enough
                 // room for one attempt (45s) plus headroom for a retried attempt within the total
                 // budget (120s).
                 resilienceOptions.AttemptTimeout.Timeout = TimeSpan.FromSeconds(45);

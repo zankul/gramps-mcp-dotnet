@@ -6,10 +6,9 @@ namespace GrampsMcp.Server.Gramps;
 
 /// <summary>
 /// Turns a failed Gramps Web API response into a <see cref="GrampsApiException"/>. Upstream
-/// error text — notably GQL 422 parse errors, which name the exact character and column — is
+/// error text — notably GOQL 422 parse errors, which name the exact column or the valid fields — is
 /// passed through verbatim rather than replaced with a generic message, since the model can
-/// self-correct a malformed query from that detail. Endpoint-specific error rewrites (e.g.
-/// <see cref="GrampsApiClient.SearchAsync"/>'s handling of the unconfigured-semantic-search 503)
+/// self-correct a malformed query from that detail. Endpoint-specific error rewrites
 /// belong at the call site, not here — this type has no notion of which endpoint it's translating
 /// for.
 /// </summary>
@@ -140,10 +139,35 @@ internal static partial class GrampsErrorTranslator
                 value.TryGetProperty("message", out var nestedMessage) &&
                 nestedMessage.ValueKind == JsonValueKind.String)
             {
-                return nestedMessage.GetString();
+                return AppendDetails(nestedMessage.GetString()!, value);
             }
         }
 
         return null;
     }
+
+    /// <summary>Gramps Web API 3.26+ keeps <c>message</c> short ("Invalid MatchesQuery expression")
+    /// and puts what is actually wrong in a nested <c>messages</c> tree. Appends those texts, except
+    /// ones the message already contains, so the model can still correct its query.</summary>
+    private static string AppendDetails(string message, JsonElement error)
+    {
+        if (!error.TryGetProperty("messages", out var details))
+        {
+            return message;
+        }
+
+        var missing = LeafStrings(details)
+            .Where(text => !message.Contains(text, StringComparison.Ordinal))
+            .Distinct()
+            .ToList();
+        return missing.Count > 0 ? $"{message}: {string.Join("; ", missing)}" : message;
+    }
+
+    private static IEnumerable<string> LeafStrings(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.String => [element.GetString()!],
+        JsonValueKind.Array => element.EnumerateArray().SelectMany(LeafStrings),
+        JsonValueKind.Object => element.EnumerateObject().SelectMany(property => LeafStrings(property.Value)),
+        _ => [],
+    };
 }

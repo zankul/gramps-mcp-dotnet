@@ -19,9 +19,9 @@ safe, and cheap in context**. Three measured facts from the Gramps Web API drive
   model's context. (An *explicit* `page=0` is 422-rejected, not treated as "unpaginated" — this
   server always sends an explicit `page`, forced to `>= 1`, and caps `pagesize`, so it never hits
   either quirk.)
-- **GQL (Gramps Query Language) costs 10–15s per call regardless of result size**, because it
-  scans the whole database upstream. The indexed `/api/search/` endpoint answers in ~2s. So
-  search is the default path and GQL is an explicitly-labelled advanced escape hatch.
+- **Search and structured queries answer different questions.** The indexed `/api/search/` endpoint
+  matches text and is the default path. GOQL (Gramps Object Query Language) filters on structure —
+  counts, dates, relationships — and is labelled as the tool for what search can't express.
 - **`profile=self,families,events` resolves opaque handles into readable text** (dates, place
   names, event summaries). That's the default response shape — the model gets usable answers
   without chasing follow-up calls. The default is trimmed per object type where Gramps Web
@@ -74,11 +74,11 @@ safe, and cheap in context**. Three measured facts from the Gramps Web API drive
 
 Copy `.env.example` to `.env` to get started.
 
-`gramps_search`'s `semantic` option is a Gramps Web server feature, not an MCP server setting —
-there's no env var above for it. It requires `VECTOR_EMBEDDING_MODEL` to be set on the **Gramps
-Web** instance itself; neither this repo's `docker-compose.yml` nor `docker-compose.test.yml` sets
-it, so semantic search 503s by default. See the
-[Gramps Web docs](https://www.grampsweb.org/) for configuring an embedding model if you want it.
+### Gramps Web version
+
+Requires Gramps Web API **3.23.0** or newer (shown under `gramps_webapi` in `/api/metadata/`):
+`gramps_query` and `gramps_count` use the `MatchesQuery` filter rule added in that version. The other
+tools don't depend on it. Tested against API 3.24.0 and 3.27.2.
 
 ## Running with Docker
 
@@ -173,8 +173,8 @@ underlying Gramps operation.
 | `gramps_types` | Default and custom type vocabularies, so callers know which type strings are valid. |
 | `gramps_relation` | Kinship relationship between two people (e.g. "first cousin once removed"). |
 | `gramps_timeline` | Chronological event timeline for a person or family. |
-| `gramps_query` | GQL escape hatch for filters `gramps_search`/`gramps_list` can't express. Slow (10–15s), one type per call, no sorting/aggregation/joins — try `gramps_search` first. |
-| `gramps_count` | Count objects matching a GQL expression without returning rows. Same cost/constraints as `gramps_query`. |
+| `gramps_query` | Filter one object type with a [GOQL](https://github.com/dsblank/gramps-object-query-language) expression, e.g. `len(families) >= 3`, for conditions `gramps_search` can't express. No sorting or aggregation; tags can't be queried. |
+| `gramps_count` | Count objects matching a GOQL expression without returning rows. Same constraints as `gramps_query`. |
 | `gramps_create` **WRITE** | Create a new object from a full payload matching the Gramps schema. |
 | `gramps_update` **WRITE** | Read-modify-write update via a JSON Merge Patch (RFC 7396). |
 | `gramps_delete` **WRITE** | Permanently delete an object. Destructive; recoverable via `gramps_history` + `gramps_undo` until further writes happen. |

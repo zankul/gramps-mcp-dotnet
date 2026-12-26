@@ -7,6 +7,4 @@ public sealed record GrampsSearchRequest : GrampsListRequest
 
     /// <summary>Restrict results to these object types (e.g. "person", "family").</summary>
     public IReadOnlyList<string>? Types { get; init; }
-
-    public bool Semantic { get; init; }
 }

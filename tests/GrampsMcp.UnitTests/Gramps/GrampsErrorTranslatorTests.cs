@@ -94,7 +94,7 @@ public class GrampsErrorTranslatorTests
     }
 
     [Fact]
-    public async Task EnsureSuccessAsync_OnGqlParseError_PassesErrorMessageVerbatim()
+    public async Task EnsureSuccessAsync_OnGoqlParseError_PassesErrorMessageVerbatim()
     {
         const string parseError = "Expected end of text, found '~' (at char 31), (line:1, col:32)";
         using var response = new HttpResponseMessage(HttpStatusCode.UnprocessableEntity)
@@ -198,18 +198,50 @@ public class GrampsErrorTranslatorTests
     [Fact]
     public async Task EnsureSuccessAsync_OnServiceUnavailable_PassesNestedMessageThroughUnrewritten()
     {
-        // The semantic-search-specific rewrite lives at the GrampsApiClient.SearchAsync call
-        // site, not here — this type has no notion of which endpoint produced the response.
         using var response = new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
         {
             Content = new StringContent(
-                """{"error": {"code": 503, "message": "VECTOR_EMBEDDING_MODEL option not set"}}"""),
+                """{"error": {"code": 503, "message": "database unavailable"}}"""),
         };
 
         var exception = await Assert.ThrowsAsync<GrampsApiException>(
             () => GrampsErrorTranslator.EnsureSuccessAsync(response, CancellationToken.None));
 
-        Assert.Equal("VECTOR_EMBEDDING_MODEL option not set", exception.Message);
+        Assert.Equal("database unavailable", exception.Message);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, exception.StatusCode);
+    }
+
+    [Fact]
+    public async Task EnsureSuccessAsync_OnGoqlError_AppendsDetailsFromMessages()
+    {
+        // Verbatim shape from Gramps Web API 3.27.2.
+        using var response = new HttpResponseMessage(HttpStatusCode.UnprocessableEntity)
+        {
+            Content = new StringContent(
+                """
+                {"error": {"code": 422, "message": "Invalid MatchesQuery expression", "type": "invalid_query",
+                "messages": {"query": {"rules": {"rules": {"0": {"values": {"0": ["unknown field 'x' on Person"]}}}}}}}}
+                """),
+        };
+
+        var exception = await Assert.ThrowsAsync<GrampsApiException>(
+            () => GrampsErrorTranslator.EnsureSuccessAsync(response, CancellationToken.None));
+
+        Assert.Equal("Invalid MatchesQuery expression: unknown field 'x' on Person", exception.Message);
+    }
+
+    [Fact]
+    public async Task EnsureSuccessAsync_WhenMessageAlreadyContainsDetails_DoesNotRepeatThem()
+    {
+        using var response = new HttpResponseMessage(HttpStatusCode.UnprocessableEntity)
+        {
+            Content = new StringContent(
+                """{"error":{"code":422,"message":"query: gql: Unknown field.","messages":{"query":{"gql":["Unknown field."]}}}}"""),
+        };
+
+        var exception = await Assert.ThrowsAsync<GrampsApiException>(
+            () => GrampsErrorTranslator.EnsureSuccessAsync(response, CancellationToken.None));
+
+        Assert.Equal("query: gql: Unknown field.", exception.Message);
     }
 }

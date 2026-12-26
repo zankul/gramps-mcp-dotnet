@@ -60,7 +60,7 @@ Three layers, one direction of dependency: **Tools → GrampsApiClient → HttpC
 ### Request pipeline (`src/GrampsMcp.Server/Gramps/`)
 
 - `GrampsApiClient` is a typed `HttpClient` and the only thing tools talk to. Reads:
-  `ListAsync`, `ListTimelineAsync`, `QueryAsync` (GQL), `CountAsync`, `ListHistoryAsync`,
+  `ListAsync`, `ListTimelineAsync`, `QueryAsync` (GOQL), `CountAsync`, `ListHistoryAsync`,
   `SearchAsync`, `GetAsync` (by handle), `FindByGrampsIdAsync` (resolves a human-facing Gramps ID
   like `I0155` via the collection's `gramps_id` filter, since the API has no direct by-ID lookup).
   Writes: `CreateAsync`, `ReplaceAsync`, `DeleteAsync`, `PostAsync`, `UndoTransactionAsync`.
@@ -73,7 +73,7 @@ Three layers, one direction of dependency: **Tools → GrampsApiClient → HttpC
   `BuildForSearch` (`/api/search/` doesn't honor the `profile`/`extend`/`keys`/`skipkeys` params
   the other list endpoints accept — measured live for `profile` (`200 OK`, silently ignored, not
   rejected with an error); `extend`/`keys`/`skipkeys` are assumed to behave the same but that
-  hasn't been individually confirmed), `BuildForGql`, `BuildForGet`, `BuildForIdLookup` (added in
+  hasn't been individually confirmed), `BuildForGoql`, `BuildForGet`, `BuildForIdLookup` (added in
   #71 to force `page=1&pagesize=1` on the `FindByGrampsIdAsync` collection lookup), `BuildForTimeline`,
   and `BuildForHistory`.
 - `GrampsHandleResolver` resolves a caller-supplied Gramps ID or handle into a raw handle for
@@ -88,8 +88,9 @@ Three layers, one direction of dependency: **Tools → GrampsApiClient → HttpC
   because Gramps Web's `PUT` replaces the entire object, so a patch has to be merged onto the full
   current object before writing it back.
 - `GrampsErrorTranslator` maps a failed HTTP response to `GrampsApiException`, preferring the
-  upstream `error`/`message`/`detail` JSON field but always falling back to the raw body — this is
-  deliberate, since GQL 422 errors name the exact parse position and are meant to reach the model
+  upstream `error`/`message`/`detail` JSON field (plus the texts in the nested `messages`, where GOQL
+  errors keep the actual cause) but always falling back to the raw body — this is deliberate, since
+  GOQL 422 errors name the exact column or the valid fields and are meant to reach the model
   verbatim for self-correction.
 - `GrampsPermissionsProvider` decodes the JWT's `permissions` claim (`GrampsJwt`) so callers can
   check the service account's real ceiling (`AddObject`, `EditObject`, `ViewPrivate`, ...) before
@@ -112,7 +113,7 @@ Each tool is a `[McpServerToolType]` class with one `[McpServerTool]` method, ta
 via primary-constructor injection. Every tool body is wrapped in `GrampsToolErrors.TranslateAsync`,
 which converts `GrampsApiException`/`ArgumentException` into `McpException` — without this, the MCP
 SDK replaces the real message with a generic "An error occurred invoking '...'" for any exception
-type it doesn't recognise as safe to expose, which would swallow exactly the GQL error detail the
+type it doesn't recognise as safe to expose, which would swallow exactly the GOQL error detail the
 error translator worked to preserve.
 
 `gramps_get` shows the ID-vs-handle pattern: `GrampsIdentifiers.LooksLikeGrampsId` decides whether
@@ -183,14 +184,15 @@ facts about the live Gramps Web API (also in that doc) — not arbitrary default
 - **Forced pagination.** An **omitted** `page` query key is what makes Gramps Web return the whole
   collection — a naive list call floods the model's context. (An *explicit* `page=0` is 422-rejected,
   not treated as unpaginated; and `pagesize` alone, without an explicit `page`, only bounds
-  `/api/search/` — `/api/people/`/GQL ignore it and return everything.) `GrampsQueryBuilder` coerces
+  `/api/search/` — `/api/people/` ignores it and returns everything.) `GrampsQueryBuilder` coerces
   `page < 1` to `1` and always sends an explicit `page`, so our client never hits either quirk, and
   clamps `pagesize` to `GrampsOptions.MaxPageSize`. Every list result reports `total`/`page`
   (`GrampsListResult<T>`) so callers can page deliberately.
-- **Search over GQL.** `/api/search/` is indexed and answers in ~2s; GQL costs 10–15s regardless
-  of result size because it scans the whole database upstream. `gramps_search` is the tool a model
-  should reach for by default; `gramps_query`/`gramps_count` (GQL) say so plainly in their
-  description and pass 422 parse errors through verbatim.
+- **Search before GOQL.** `/api/search/` is indexed text search and the tool a model should reach for
+  by default; `gramps_query`/`gramps_count` (GOQL, sent as a `MatchesQuery` filter rule) are for
+  structural conditions search can't express, and pass 422 errors through verbatim. The older GQL
+  language was removed in Gramps Web API 3.26 (#11). A Live test runs the examples in the tool
+  descriptions, so keep the two in sync.
 - **Default `profile` resolves handles into readable text.** Without it, a person record is opaque
   handles; `GrampsOptions.DefaultProfile` (`self,families,events`) makes responses self-contained
   without follow-up calls. Passing `profile=none` opts out explicitly. The default

@@ -193,37 +193,37 @@ public class GrampsQueryBuilderTests
     [InlineData(0, 1)]
     [InlineData(-2, 1)]
     [InlineData(3, 3)]
-    public void BuildForGql_CoercesPageToAtLeastOne(int requestedPage, int expectedPage)
+    public void BuildForGoql_CoercesPageToAtLeastOne(int requestedPage, int expectedPage)
     {
-        var query = GrampsQueryBuilder.BuildForGql(new GrampsGqlRequest { Gql = "surname = X", Page = requestedPage }, Options);
+        var query = GrampsQueryBuilder.BuildForGoql(new GrampsGoqlRequest { Goql = "surname == 'X'", Page = requestedPage }, Options);
 
         Assert.Equal(expectedPage.ToString(CultureInfo.InvariantCulture), Single(query, "page"));
     }
 
     [Fact]
-    public void BuildForGql_WhenPageSizeExceedsMax_CapsAtMax()
+    public void BuildForGoql_WhenPageSizeExceedsMax_CapsAtMax()
     {
-        var query = GrampsQueryBuilder.BuildForGql(new GrampsGqlRequest { Gql = "surname = X", PageSize = 500 }, Options);
+        var query = GrampsQueryBuilder.BuildForGoql(new GrampsGoqlRequest { Goql = "surname == 'X'", PageSize = 500 }, Options);
 
         Assert.Equal("50", Single(query, "pagesize"));
     }
 
     [Fact]
-    public void BuildForGql_CommaJoinsKeys()
+    public void BuildForGoql_CommaJoinsKeys()
     {
-        var query = GrampsQueryBuilder.BuildForGql(
-            new GrampsGqlRequest { Gql = "surname = X", Keys = ["gramps_id", "handle"] }, Options);
+        var query = GrampsQueryBuilder.BuildForGoql(
+            new GrampsGoqlRequest { Goql = "surname == 'X'", Keys = ["gramps_id", "handle"] }, Options);
 
         Assert.Equal("gramps_id,handle", Single(query, "keys"));
     }
 
     [Fact]
-    public void BuildForGql_CommaJoinsExtendAndSkipKeys()
+    public void BuildForGoql_CommaJoinsExtendAndSkipKeys()
     {
-        var query = GrampsQueryBuilder.BuildForGql(
-            new GrampsGqlRequest
+        var query = GrampsQueryBuilder.BuildForGoql(
+            new GrampsGoqlRequest
             {
-                Gql = "surname = X",
+                Goql = "surname == 'X'",
                 Extend = ["family_list", "event_ref_list"],
                 SkipKeys = ["citation_list", "note_list"],
             },
@@ -234,35 +234,35 @@ public class GrampsQueryBuilderTests
     }
 
     [Fact]
-    public void BuildForGql_DoesNotApplySort()
+    public void BuildForGoql_DoesNotApplySort()
     {
-        var query = GrampsQueryBuilder.BuildForGql(new GrampsGqlRequest { Gql = "surname = X" }, Options);
+        var query = GrampsQueryBuilder.BuildForGoql(new GrampsGoqlRequest { Goql = "surname == 'X'" }, Options);
 
         Assert.DoesNotContain(query, kv => kv.Key == "sort");
     }
 
     [Fact]
-    public void BuildForGql_WhenProfileUnspecified_AppliesDefaultProfile()
+    public void BuildForGoql_WhenProfileUnspecified_AppliesDefaultProfile()
     {
-        var query = GrampsQueryBuilder.BuildForGql(new GrampsGqlRequest { Gql = "surname = X" }, Options);
+        var query = GrampsQueryBuilder.BuildForGoql(new GrampsGoqlRequest { Goql = "surname == 'X'" }, Options);
 
         Assert.Equal("self,families,events", Single(query, "profile"));
     }
 
     [Fact]
-    public void BuildForGql_WhenProfileIsNone_OmitsProfile()
+    public void BuildForGoql_WhenProfileIsNone_OmitsProfile()
     {
-        var query = GrampsQueryBuilder.BuildForGql(new GrampsGqlRequest { Gql = "surname = X", Profile = "none" }, Options);
+        var query = GrampsQueryBuilder.BuildForGoql(new GrampsGoqlRequest { Goql = "surname == 'X'", Profile = "none" }, Options);
 
         Assert.DoesNotContain(query, kv => kv.Key == "profile");
     }
 
     [Fact]
-    public void BuildForGql_WhenPageSizeUnspecified_DefaultsToGqlDefaultPageSize()
+    public void BuildForGoql_WhenPageSizeUnspecified_DefaultsToGoqlDefaultPageSize()
     {
-        var query = GrampsQueryBuilder.BuildForGql(new GrampsGqlRequest { Gql = "surname = X" }, Options);
+        var query = GrampsQueryBuilder.BuildForGoql(new GrampsGoqlRequest { Goql = "surname == 'X'" }, Options);
 
-        Assert.Equal(Options.GqlDefaultPageSize.ToString(CultureInfo.InvariantCulture), Single(query, "pagesize"));
+        Assert.Equal(Options.GoqlDefaultPageSize.ToString(CultureInfo.InvariantCulture), Single(query, "pagesize"));
     }
 
     [Fact]
@@ -355,9 +355,9 @@ public class GrampsQueryBuilderTests
     }
 
     [Fact]
-    public void BuildForGql_ForEvent_DropsUnsupportedDefaultKeys()
+    public void BuildForGoql_ForEvent_DropsUnsupportedDefaultKeys()
     {
-        var query = GrampsQueryBuilder.BuildForGql(new GrampsGqlRequest { Gql = "type = Birth" }, Options, "event");
+        var query = GrampsQueryBuilder.BuildForGoql(new GrampsGoqlRequest { Goql = "type.value == EventType.BIRTH" }, Options, "event");
 
         Assert.Equal("self", Single(query, "profile"));
     }

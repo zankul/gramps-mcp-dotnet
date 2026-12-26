@@ -323,9 +323,25 @@ measurements, not assumptions, and they are why the design looks the way it does
     patch onto nothing, and `PUT` back an object stripped of every field the account couldn't see —
     permanently destroying data. `GrampsUpdateTool` now requires `ViewPrivate` in its
     `[GrampsWriteTool(...)]` attribute so it fails closed (unregistered) instead.
+    **Superseded** (measured 2026-12-26, API 3.27.2): the `GET` by handle now returns `404`, as it
+    already does on API 3.24.0. The `ViewPrivate` requirement stays, for older servers.
+16. **GQL is gone; GOQL replaces it** (measured 2026-12-26 against `docker-compose.test.yml`, API
+    3.27.2). API 3.26.0 removed the `gql` parameter (`422 query: gql: Unknown field.`), so facts #2–7
+    and #14 describe older servers only. The replacement is the `MatchesQuery` filter rule, present
+    since 3.23.0: `?rules={"rules":[{"name":"MatchesQuery","values":["<GOQL>"]}]}`. It works on every
+    collection except `tags` (bare `404`), honors `page`/`pagesize`/`keys`/`skipkeys`/`extend`/
+    `profile`, and sets `x-total-count`. It can follow relationships (`father.surname`,
+    `any(e.place.title == 'Oslo' for e in events)`) and compare dates. It is compiled to SQL: the
+    queries tried took under 0.2s on the 2,157-person example tree (not measured on a large tree).
+    Errors have a generic `message`; the cause is in the nested `messages`.
+    Two traps: an unknown date has `sortval` 0, so a bare `<` matches it, and two missing or empty
+    values compare as equal. `!= ''` is also true for a missing value; use `> ''` to require text.
+17. **Semantic search was removed in API 3.25.0**; `semantic=true` on `/api/search/` is now silently
+    ignored, so `gramps_search` no longer offers it (this ends the `semantic=true` part of fact #10).
 
 ### Reference
 
 - OpenAPI spec is served live by any instance: `GET /api/openapi.json`
-- GQL reference: https://github.com/DavidMStraub/gramps-ql
+- GOQL reference: https://github.com/dsblank/gramps-object-query-language
+- GQL reference (removed upstream, see fact #16): https://github.com/DavidMStraub/gramps-ql
 - MCP C# SDK: https://github.com/modelcontextprotocol/csharp-sdk

@@ -36,7 +36,7 @@ public class GrampsToolErrorsTests
     [Fact]
     public async Task TranslateAsync_WithTimeoutRejectedException_BecomesMcpExceptionWithReadableMessage()
     {
-        // Regression for #57: a GQL call cut off by the resilience pipeline's attempt/total
+        // Regression for #57: a GOQL call cut off by the resilience pipeline's attempt/total
         // timeout used to surface as the MCP SDK's generic "An error occurred invoking '...'"
         // because TimeoutRejectedException isn't a GrampsApiException.
         var inner = new TimeoutRejectedException("attempt timed out");

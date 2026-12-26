@@ -166,29 +166,46 @@ public class WriteRoundTripTests(LiveGrampsFixture fixture)
                 $"/api/people/{handle}", new GrampsGetRequest { Profile = "none" }, CancellationToken.None));
         Assert.Equal(HttpStatusCode.NotFound, afterUndo.StatusCode);
 
-        // --- Part B: force=true. What actually gates an unforced undo turned out not to be
-        // "is this the latest transaction" — undoing an *earlier*, non-conflicting transaction
-        // (an independent object's own create) succeeds unforced too, verified by hand against
-        // this stack. It's specific to merges: undoing a merge transaction unforced deterministically
-        // fails with "Object has changed", even when it *is* the latest transaction and nothing
-        // else touched either object afterward. force=true is what a model needs to reverse one.
+        // --- Part B: a merge is reversed without force too. (Gramps Web used to reject this with
+        // "Object has changed"; it stopped doing so by October 2026.)
         var (keepHandle, _) = await CreateTestPersonAsync(createTool, scope, "UndoMergeKeep");
         var (discardHandle, discardGrampsId) = await CreateTestPersonAsync(createTool, scope, "UndoMergeDiscard");
 
         await mergeTool.MergeAsync("person", keepHandle, discardHandle, options: null, CancellationToken.None);
         var mergeTransactionId = await LatestTransactionIdAsync(historyTool);
 
-        var unforcedMergeUndo = await RunUndoAsync(undoTool, mergeTransactionId, force: false);
-        Assert.Equal(
-            "FAILURE",
-            unforcedMergeUndo.GetProperty("state").GetString());
-
-        var forcedMergeUndo = await RunUndoAsync(undoTool, mergeTransactionId, force: true);
-        Assert.Equal("SUCCESS", forcedMergeUndo.GetProperty("state").GetString());
+        var mergeUndo = await RunUndoAsync(undoTool, mergeTransactionId, force: false);
+        Assert.Equal("SUCCESS", mergeUndo.GetProperty("state").GetString());
 
         var restoredDiscard = await fixture.ApiClient.GetAsync<JsonElement>(
             $"/api/people/{discardHandle}", new GrampsGetRequest { Profile = "none" }, CancellationToken.None);
         Assert.Equal(discardGrampsId, restoredDiscard.GetProperty("gramps_id").GetString());
+    }
+
+    /// <summary>What <c>force</c> is for: the object was changed again after the transaction being
+    /// undone, so an unforced undo refuses rather than discarding the later change.</summary>
+    [Fact]
+    public async Task Undo_WhenObjectChangedLater_FailsUnlessForced()
+    {
+        LiveStackGate.Require(fixture);
+        LoopbackGuard.RequireLocal(fixture.Options.ApiUrl);
+        await EnsureOpeningSweepAsync(fixture.ApiClient);
+
+        var updateTool = new GrampsUpdateTool(fixture.ApiClient);
+        var historyTool = new GrampsHistoryTool(fixture.ApiClient);
+        var undoTool = new GrampsUndoTool(fixture.ApiClient);
+
+        await using var scope = new TestObjectScope(fixture.ApiClient);
+        var (handle, _) = await CreateTestPersonAsync(new GrampsCreateTool(fixture.ApiClient), scope, "UndoConflict");
+        var createTransactionId = await LatestTransactionIdAsync(historyTool);
+        await updateTool.UpdateAsync(
+            "person", handle, JsonSerializer.SerializeToElement(new { gender = 0 }), CancellationToken.None);
+
+        var unforced = await RunUndoAsync(undoTool, createTransactionId, force: false);
+        Assert.Equal("FAILURE", unforced.GetProperty("state").GetString());
+
+        var forced = await RunUndoAsync(undoTool, createTransactionId, force: true);
+        Assert.Equal("SUCCESS", forced.GetProperty("state").GetString());
     }
 
     /// <summary>
