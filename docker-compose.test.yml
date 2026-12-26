@@ -61,7 +61,10 @@ services:
         condition: service_healthy
 
   grampsweb: &grampsweb
-    image: ghcr.io/gramps-project/grampsweb:latest
+    # Pinned so an upstream release can't turn PR runs red without a change here. The nightly run in
+    # .github/workflows/live-tests.yml overrides this with `latest` to detect upstream drift. To bump,
+    # follow "Image digest and dataset fingerprint" in docs/testing.md.
+    image: ${GRAMPSWEB_IMAGE:-ghcr.io/gramps-project/grampsweb@sha256:f56a7e70b249b7cf2c740ae18efe90a736f9c1405e9e29656447cc84956bdba0}
     restart: unless-stopped
     ports:
       - "8091:5000"  # browse the seeded tree directly at http://localhost:8091
@@ -163,7 +166,7 @@ services:
         # failing fast if something is genuinely stuck, instead of the 900s this was originally
         # set to (an estimate that turned out to be an order of magnitude too pessimistic).
         OVERALL_TIMEOUT_S = 180
-        # grampsweb:latest is unpinned, so a future image could ship a smaller example.gramps.
+        # The nightly run uses grampsweb:latest, so a future image could ship a smaller example.gramps.
         # The floor stays a genuine completion gate rather than a soft warning - quiescence alone
         # can't tell "finished" from "a worker died mid-import and the count will never move
         # again", which is exactly the failure mode the floor exists to catch (a partially-seeded

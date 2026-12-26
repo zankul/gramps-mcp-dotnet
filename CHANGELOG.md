@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- `gramps_query` and `gramps_count` failed with `422 query: gql: Unknown field.` on Gramps Web API
+  3.26 and newer, which removed the GQL language. Both now use its replacement, GOQL. (#11)
+- Error messages from newer Gramps Web versions include the actual cause (e.g. the column of a syntax
+  error, or the valid field names), not just "Invalid MatchesQuery expression". (#11)
+
+### Changed
+- **Breaking:** `gramps_query` and `gramps_count` take a `goql` argument instead of `gql`, and the
+  expression syntax is different, e.g. `len(families) >= 3` instead of `family_list.length >= 3`,
+  and `==` instead of `=`. Tags can no longer be queried; use `gramps_list`.
+- These two tools now require Gramps Web API 3.23.0 or newer.
+
+### Removed
+- **Breaking:** the `semantic` option of `gramps_search`. Gramps Web API 3.25 removed semantic search
+  and silently ignores the option.
+
 ## [0.0.2] - 2026-10-25
 
 ### Fixed

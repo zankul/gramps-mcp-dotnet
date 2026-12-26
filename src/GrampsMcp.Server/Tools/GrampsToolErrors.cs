@@ -6,7 +6,7 @@ using Polly.Timeout;
 namespace GrampsMcp.Server.Tools;
 
 /// <summary>
-/// Translates <see cref="GrampsApiException"/> (an upstream Gramps Web error, e.g. a GQL 422
+/// Translates <see cref="GrampsApiException"/> (an upstream Gramps Web error, e.g. a GOQL 422
 /// parse error), <see cref="ArgumentException"/> (invalid tool input, e.g. an unknown object
 /// type), and the resilience-pipeline exceptions that can surface when the upstream call times
 /// out or the circuit breaker trips (<see cref="TimeoutRejectedException"/>,
@@ -34,9 +34,9 @@ internal static class GrampsToolErrors
         catch (TimeoutRejectedException exception)
         {
             throw new McpException(
-                "The request to Gramps Web timed out. GQL-backed tools (gramps_query, gramps_count) "
-                    + "can take 10-15s; if this keeps happening, the upstream server may be overloaded "
-                    + "or unreachable.",
+                "The request to Gramps Web timed out. If this was gramps_query or gramps_count, "
+                    + "try a simpler expression; if it keeps happening, the upstream server may be "
+                    + "overloaded or unreachable.",
                 exception);
         }
         catch (BrokenCircuitException exception)

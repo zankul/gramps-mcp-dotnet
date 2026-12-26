@@ -41,6 +41,18 @@ public static class GrampsObjectTypes
         return $"api/{segment}/";
     }
 
+    /// <summary>Like <see cref="ResolveCollectionPath"/>, for GOQL filters: Gramps Web has no filter
+    /// rules for tags and answers a bare 404, so say so before making the request.</summary>
+    /// <exception cref="ArgumentException">The type name is not recognised, or is "tag".</exception>
+    public static string ResolveQueryablePath(string type)
+    {
+        var path = ResolveCollectionPath(type);
+        return FromPath(path) == "tag"
+            ? throw new ArgumentException(
+                "Tags can't be filtered with a query. Use gramps_list with type 'tag' instead.", nameof(type))
+            : path;
+    }
+
     /// <summary>
     /// Recovers the singular type name from a request path, e.g. "api/events/" or
     /// "api/events/abc123" -> "event". Returns <see langword="null"/> for paths that aren't an

@@ -134,7 +134,7 @@ public class GrampsApiClientTests
     public async Task CountAsync_OmitsProfileFromQuery()
     {
         // CountAsync only reads the x-total-count header and discards the body, so it must not
-        // pick up BuildForGql's default profile — that would make upstream resolve profile data
+        // pick up BuildForGoql's default profile — that would make upstream resolve profile data
         // for no benefit on every count call.
         var handler = new TestHttpMessageHandler(_ =>
         {
@@ -230,7 +230,7 @@ public class GrampsApiClientTests
     }
 
     [Fact]
-    public async Task SearchAsync_BuildsQueryAndTypeAndSemanticParameters()
+    public async Task SearchAsync_BuildsQueryAndTypeParameters()
     {
         var handler = new TestHttpMessageHandler(_ =>
         {
@@ -246,7 +246,7 @@ public class GrampsApiClientTests
         var client = CreateClient(handler);
 
         var result = await client.SearchAsync(
-            new GrampsSearchRequest { Query = "Sutherland", Types = ["person", "family"], Semantic = true },
+            new GrampsSearchRequest { Query = "Sutherland", Types = ["person", "family"] },
             CancellationToken.None);
 
         Assert.Single(result.Items);
@@ -254,7 +254,6 @@ public class GrampsApiClientTests
         var query = handler.Requests.Single().RequestUri!.Query;
         Assert.Contains("query=Sutherland", query);
         Assert.Contains("type=person,family", query);
-        Assert.Contains("semantic=true", query);
         Assert.DoesNotContain("profile=", query);
     }
 
@@ -308,26 +307,7 @@ public class GrampsApiClientTests
     }
 
     [Fact]
-    public async Task SearchAsync_OnUnconfiguredSemanticSearch503_ThrowsActionableMessage()
-    {
-        var handler = new TestHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
-        {
-            Content = new StringContent(
-                """{"error": {"code": 503, "message": "VECTOR_EMBEDDING_MODEL option not set"}}"""),
-        });
-        var client = CreateClient(handler);
-
-        var exception = await Assert.ThrowsAsync<GrampsApiException>(
-            () => client.SearchAsync(
-                new GrampsSearchRequest { Query = "Sutherland", Semantic = true }, CancellationToken.None));
-
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, exception.StatusCode);
-        Assert.DoesNotContain("option not set", exception.Message);
-        Assert.Contains("semantic=false", exception.Message);
-    }
-
-    [Fact]
-    public async Task SearchAsync_OnUnrelated503_PassesMessageThroughUnchanged()
+    public async Task SearchAsync_On503_PassesMessageThroughUnchanged()
     {
         var handler = new TestHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
         {
@@ -337,28 +317,9 @@ public class GrampsApiClientTests
 
         var exception = await Assert.ThrowsAsync<GrampsApiException>(
             () => client.SearchAsync(
-                new GrampsSearchRequest { Query = "Sutherland", Semantic = true }, CancellationToken.None));
+                new GrampsSearchRequest { Query = "Sutherland" }, CancellationToken.None));
 
         Assert.Equal("database unavailable", exception.Message);
-    }
-
-    [Fact]
-    public async Task SearchAsync_OnEmbeddingModelMarker503WithoutSemanticRequested_PassesMessageThroughUnchanged()
-    {
-        // Guards against the rewrite firing on a coincidental substring match when the caller
-        // never asked for semantic search in the first place.
-        var handler = new TestHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
-        {
-            Content = new StringContent(
-                """{"error": {"code": 503, "message": "VECTOR_EMBEDDING_MODEL option not set"}}"""),
-        });
-        var client = CreateClient(handler);
-
-        var exception = await Assert.ThrowsAsync<GrampsApiException>(
-            () => client.SearchAsync(
-                new GrampsSearchRequest { Query = "Sutherland", Semantic = false }, CancellationToken.None));
-
-        Assert.Contains("option not set", exception.Message);
     }
 
     [Fact]

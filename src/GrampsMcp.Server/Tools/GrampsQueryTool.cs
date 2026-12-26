@@ -10,19 +10,23 @@ public sealed class GrampsQueryTool(GrampsApiClient apiClient)
 {
     [McpServerTool(Name = "gramps_query")]
     [Description(
-        "Advanced escape hatch: filter a single object type with a GQL expression that gramps_search " +
-        "or gramps_list can't express, e.g. \"child_ref_list.length >= 3\". Slow — 10-15s per call " +
-        "regardless of result size, because GQL scans the whole database upstream. No sorting, " +
-        "aggregation, joins, or cross-type queries; one object type per call. Prefer gramps_search " +
-        "first. Values containing spaces must be quoted, e.g. surname = \"(6th Earl of) SUTHERLAND\". " +
-        "A malformed query returns the upstream parse error verbatim (exact character/column) so it " +
-        "can be corrected and retried. Results are profiled by default (self,families,events), " +
-        "resolving handles into readable text; pass profile: \"none\" to opt out.")]
+        "Filter one object type with a GOQL (Gramps Object Query Language) expression, for structural " +
+        "conditions gramps_search can't express: counts, dates, relationships. To find something by " +
+        "name or text, use gramps_search first. GOQL looks like a Python condition: compare with == " +
+        "(not =), combine with and/or/not, put text in quotes. Examples for person: " +
+        "\"surname == 'Smith' and gender == Person.MALE\"; \"'ann' in given_name\" (contains); " +
+        "\"0 < birth.date.sortval < Date('Jan 1, 1850')\" (an unknown date is 0, so keep the lower bound); " +
+        "\"death.date.sortval is None\"; " +
+        "\"len(families) >= 3\"; \"any(e.place.title == 'Oslo' for e in events)\". For family: " +
+        "\"len(children) > 2\"; \"father.surname > '' and father.surname == mother.surname\" " +
+        "(two missing values count as equal, so rule them out). Results can't be sorted or aggregated. An invalid expression returns the upstream error, which names the column or lists " +
+        "the valid fields, so it can be corrected and retried. Results are profiled by default " +
+        "(self,families,events), resolving handles into readable text; pass profile: \"none\" to opt out.")]
     public async Task<GrampsListResult<JsonElement>> QueryAsync(
-        [Description("Object type: person, family, event, place, citation, source, repository, media, note, tag.")]
+        [Description("Object type: person, family, event, place, citation, source, repository, media, note. Tags can't be queried.")]
         string type,
-        [Description("GQL filter expression, e.g. 'child_ref_list.length >= 3'. Quote values containing spaces.")]
-        string gql,
+        [Description("GOQL filter expression, e.g. \"len(families) >= 3\" or \"surname == 'Smith' and gender == Person.MALE\".")]
+        string goql,
         [Description("Page number, starting at 1.")] int page = 1,
         [Description("Results per page. Defaults to ~20 (not the server cap) to keep results self-contained; raise explicitly up to the server-capped max for more.")] int? pagesize = null,
         [Description("Profile sections to include, e.g. 'self,families,events'. Events only accept 'self' (and 'all', 'references'). Pass 'none' to disable.")]
@@ -35,9 +39,9 @@ public sealed class GrampsQueryTool(GrampsApiClient apiClient)
         IReadOnlyList<string>? skipkeys = null,
         CancellationToken cancellationToken = default)
     {
-        var request = new GrampsGqlRequest
+        var request = new GrampsGoqlRequest
         {
-            Gql = gql,
+            Goql = goql,
             Page = page,
             PageSize = pagesize,
             Profile = profile,
@@ -47,7 +51,7 @@ public sealed class GrampsQueryTool(GrampsApiClient apiClient)
         };
         return await GrampsToolErrors.TranslateAsync(() =>
         {
-            var path = GrampsObjectTypes.ResolveCollectionPath(type);
+            var path = GrampsObjectTypes.ResolveQueryablePath(type);
             return apiClient.QueryAsync<JsonElement>(path, request, cancellationToken);
         });
     }

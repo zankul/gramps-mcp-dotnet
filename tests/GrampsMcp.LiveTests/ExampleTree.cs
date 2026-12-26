@@ -8,7 +8,7 @@ namespace GrampsMcp.LiveTests;
 /// re-capture these after an upstream image/dataset refresh.
 ///
 /// Image: ghcr.io/gramps-project/grampsweb@sha256:6f81fa942f1d447a953e24eeddf17b28db9f5d55e5ba10ce2a76cfcf8896bb59
-/// Captured: 2026-08-09
+/// Captured: 2026-08-09. Still matches the image pinned in docker-compose.test.yml (2026-12-26).
 /// </summary>
 internal static class ExampleTree
 {

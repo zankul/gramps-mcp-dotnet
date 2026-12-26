@@ -28,6 +28,10 @@ jobs:
     permissions:
       contents: read
     timeout-minutes: 20
+    env:
+      # PRs use the version pinned in docker-compose.test.yml, so an upstream release can't turn them
+      # red. Nightly and manual runs use the newest release, to find out when upstream breaks us.
+      GRAMPSWEB_IMAGE: ${{ github.event_name != 'pull_request' && 'ghcr.io/gramps-project/grampsweb:latest' || '' }}
     steps:
       - uses: actions/checkout@v6
 
@@ -78,6 +82,39 @@ jobs:
       - name: Tear down live-test stack
         if: always()
         run: docker compose -f docker-compose.test.yml -p gramps-test down --volumes
+
+  # A red nightly run is easy to miss: it once failed every night for two months. Keeps one open
+  # issue pointing at the latest failure, editing it rather than commenting to avoid daily noise.
+  report-nightly-failure:
+    name: Report nightly failure
+    needs: live-stack
+    # A job that hits timeout-minutes ends as 'cancelled', which failure() doesn't cover.
+    if: >-
+      always() && github.event_name == 'schedule' &&
+      contains(fromJSON('["failure", "cancelled"]'), needs.live-stack.result)
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Nightly live tests are failing"
+          body="The nightly Live tier failed against \`grampsweb:latest\`. PR runs use a pinned version, so this usually means a new Gramps Web release changed something we rely on.
+
+          Latest failing run ($(date -u +%F)): $RUN_URL
+
+          This issue is updated by \`live-tests.yml\`. Close it once the nightly run is green again."
+          number=$(gh issue list --state open --author "app/github-actions" --limit 100 --json number,title \
+            --jq "map(select(.title == \"$title\")) | .[0].number // empty")
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body "$body"
+          else
+            gh issue create --title "$title" --label bug --body "$body"
+          fi
 
   demo-smoke:
     name: Demo tier (public demo.grampsweb.org)

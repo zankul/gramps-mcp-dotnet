@@ -4,7 +4,7 @@ using GrampsMcp.Server.Gramps;
 namespace GrampsMcp.LiveTests.Writes;
 
 /// <summary>
-/// One GQL prefix query per sweepable type (see <see cref="ZzTestNamespace.SweepableTypes"/>),
+/// One GOQL prefix query per sweepable type (see <see cref="ZzTestNamespace.SweepableTypes"/>),
 /// deleting every object it finds in the reserved ZZTEST namespace. Two of the three cleanup
 /// layers the write tests rely on call this: <c>WriteRoundTripTests</c>' opening sweep (catches
 /// leftovers from a run that was killed before its own <c>TestObjectScope</c> could run) and its
@@ -25,8 +25,8 @@ internal static class ZzTestSweep
         foreach (var type in ZzTestNamespace.SweepableTypes)
         {
             var collectionPath = GrampsObjectTypes.ResolveCollectionPath(type);
-            var gql = $"gramps_id >= \"{ZzTestNamespace.LowerBound}\" and gramps_id < \"{ZzTestNamespace.UpperBound}\"";
-            var request = new GrampsGqlRequest { Gql = gql, PageSize = 100, Keys = ["handle"] };
+            var goql = $"like(gramps_id, '{ZzTestNamespace.Prefix}%')";
+            var request = new GrampsGoqlRequest { Goql = goql, PageSize = 100, Keys = ["handle"] };
 
             var result = await apiClient.QueryAsync<JsonElement>(collectionPath, request, cancellationToken);
 

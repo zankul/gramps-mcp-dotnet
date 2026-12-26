@@ -177,7 +177,7 @@ calls, not while one is blocked. Every `urlopen` now passes `timeout=30`.
 `GRAMPS_SEED_PEOPLE_FLOOR`) stays a hard gate on completion rather than a soft warning: quiescence
 alone can't distinguish "finished" from "a worker died mid-import and the count will never move
 again" (both look identical — a frozen, non-changing count), and the floor is what catches that.
-The trade-off is that `grampsweb:latest` is unpinned, so a future image shipping a smaller
+The trade-off is that nightly runs use the unpinned `grampsweb:latest`, so a future image shipping a smaller
 `example.gramps` would need `GRAMPS_SEED_PEOPLE_FLOOR` lowered via an environment variable — not a
 code change, but not fully automatic either. That's judged the better trade: a quiescence-only
 gate would accept a stalled partial import as "done" the moment it goes quiet, which is the exact
@@ -187,6 +187,22 @@ failure mode this floor exists to catch.
 cached locally in this session. For reference, the image is ~6.7GB uncompressed (it bundles
 Tesseract OCR language packs for ~40 languages); budget accordingly for a CI runner pulling it
 cold, and account for cache warm-up on the first live-test CI run.
+
+## Gramps Web version: pinned for PRs, latest for nightly
+
+`docker-compose.test.yml` pins the Gramps Web image by digest, so local and PR runs don't break when
+upstream releases. The nightly and manually started runs set `GRAMPSWEB_IMAGE` to `grampsweb:latest`
+instead, to detect upstream changes; a failing nightly run opens or updates the issue "Nightly live
+tests are failing". To test against `latest` locally:
+
+```bash
+docker pull ghcr.io/gramps-project/grampsweb:latest
+GRAMPSWEB_IMAGE=ghcr.io/gramps-project/grampsweb:latest \
+  docker compose -f docker-compose.test.yml -p gramps-test up -d --wait
+```
+
+Current pin: `sha256:f56a7e70b249b7cf2c740ae18efe90a736f9c1405e9e29656447cc84956bdba0` (API 3.27.2),
+adopted 2026-12-26 with the dataset fingerprint and all `ExampleTree` anchors below unchanged.
 
 ## Image digest and dataset fingerprint (2026-08-08)
 
@@ -228,8 +244,8 @@ are what's actually running, not what's assumed. To re-capture (e.g. after an up
 refresh changes the bundled dataset):
 
 1. Bring up the stack: `docker compose -f docker-compose.test.yml -p gramps-test up -d --wait`.
-2. Record the image digest: `docker image inspect ghcr.io/gramps-project/grampsweb:latest --format
-   '{{index .RepoDigests 0}}'`.
+2. Record the image digest: `docker image inspect <the image you started> --format
+   '{{index .RepoDigests 0}}'`, and update the pin in `docker-compose.test.yml`.
 3. Authenticate: `POST /api/token/` with `{"username": "owner", "password": "owner"}` against
    `http://localhost:8091`, and use the returned `access_token` as a `Bearer` header on every
    request below.

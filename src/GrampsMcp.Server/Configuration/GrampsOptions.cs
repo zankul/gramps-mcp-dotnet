@@ -40,15 +40,14 @@ public sealed class GrampsOptions : IValidatableObject
     public int SearchDefaultPageSize { get; set; } = 20;
 
     /// <summary>
-    /// Default <c>pagesize</c> for a GQL filter fetch (<see cref="GrampsQueryBuilder.BuildForGql"/>)
+    /// Default <c>pagesize</c> for a GOQL filter fetch (<see cref="GrampsQueryBuilder.BuildForGoql"/>)
     /// when a caller omits it. Deliberately smaller than <see cref="MaxPageSize"/> for the same
-    /// reason as <see cref="SearchDefaultPageSize"/>: <c>gramps_query</c> is framed as a narrow
-    /// escape hatch, not the default lookup path, but a broad GQL filter can still match widely, so
-    /// this bounds that worst case instead of leaving it unbounded. Callers can still request up to
+    /// reason as <see cref="SearchDefaultPageSize"/>: a broad GOQL filter can
+    /// match a large part of the tree, so this bounds that case. Callers can still request up to
     /// <see cref="MaxPageSize"/> explicitly.
     /// </summary>
     [Range(1, int.MaxValue)]
-    public int GqlDefaultPageSize { get; set; } = 20;
+    public int GoqlDefaultPageSize { get; set; } = 20;
 
     [Required(AllowEmptyStrings = false)]
     public string DefaultProfile { get; set; } = "self,families,events";
@@ -76,11 +75,11 @@ public sealed class GrampsOptions : IValidatableObject
                 [nameof(SearchDefaultPageSize)]);
         }
 
-        if (GqlDefaultPageSize > MaxPageSize)
+        if (GoqlDefaultPageSize > MaxPageSize)
         {
             yield return new ValidationResult(
-                $"GqlDefaultPageSize ({GqlDefaultPageSize}) cannot exceed MaxPageSize ({MaxPageSize}).",
-                [nameof(GqlDefaultPageSize)]);
+                $"GoqlDefaultPageSize ({GoqlDefaultPageSize}) cannot exceed MaxPageSize ({MaxPageSize}).",
+                [nameof(GoqlDefaultPageSize)]);
         }
     }
 

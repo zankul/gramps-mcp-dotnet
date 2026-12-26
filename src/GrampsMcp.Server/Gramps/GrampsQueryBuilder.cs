@@ -7,7 +7,7 @@ namespace GrampsMcp.Server.Gramps;
 /// Owns the pagination and response-shaping guardrails: <c>page</c> is coerced to at least 1
 /// (Gramps Web treats an <c>omitted</c> <c>page</c> key, not an explicit <c>page=0</c> — which is
 /// 422-rejected — as "unpaginated"; and <c>pagesize</c> alone, without an explicit <c>page</c>,
-/// only bounds <c>/api/search/</c>, not <c>/api/people/</c>/GQL), <c>pagesize</c> is capped at
+/// only bounds <c>/api/search/</c>, not <c>/api/people/</c>/GOQL), <c>pagesize</c> is capped at
 /// <see cref="GrampsOptions.MaxPageSize"/>, and a default <c>profile</c> is applied so responses
 /// stay context-cheap unless a caller opts out.
 /// </summary>
@@ -29,8 +29,8 @@ internal static class GrampsQueryBuilder
 
     /// <summary>
     /// Builds query parameters for <c>/api/search/</c> — page/pagesize only, since the search
-    /// endpoint only supports <c>type[]</c> and <c>semantic</c> (added separately by the caller)
-    /// and doesn't honor the profile/extend/keys/skipkeys shaping params the other list endpoints
+    /// endpoint only supports <c>type[]</c> (added separately by the caller) and doesn't
+    /// honor the profile/extend/keys/skipkeys shaping params the other list endpoints
     /// accept (measured live for <c>profile</c>: silently ignored, <c>200 OK</c>, not rejected).
     /// An omitted <c>pagesize</c> defaults to <see cref="GrampsOptions.SearchDefaultPageSize"/>,
     /// not <see cref="GrampsOptions.MaxPageSize"/> — gramps_search is the tool callers are told to
@@ -42,21 +42,21 @@ internal static class GrampsQueryBuilder
         BuildPagination(request.Page, request.PageSize, options, options.SearchDefaultPageSize);
 
     /// <summary>
-    /// Builds query parameters for a GQL filter fetch (<c>/api/{type}/?gql=...</c>). Measured live,
-    /// GQL endpoints actually *honor* <c>profile</c>/<c>extend</c>/<c>skipkeys</c> exactly like the
+    /// Builds query parameters for a GOQL filter fetch (a <c>MatchesQuery</c> filter rule). Measured live,
+    /// GOQL endpoints actually *honor* <c>profile</c>/<c>extend</c>/<c>skipkeys</c> exactly like the
     /// plain list endpoints do (adds a resolved <c>profile</c> section, an <c>extended</c> section,
     /// or drops the named keys respectively — see <c>docs/PLAN.md</c> fact #14), so this applies the
     /// same <see cref="AppendShapingParameters"/> shaping <see cref="Build"/> does — a defaulted
-    /// <c>profile</c> removes a whole class of follow-up <c>gramps_get</c> calls after a GQL search.
-    /// Pagesize defaults to <see cref="GrampsOptions.GqlDefaultPageSize"/>, not
-    /// <see cref="GrampsOptions.MaxPageSize"/>: <c>gramps_query</c> is framed as a narrow escape
-    /// hatch (see its tool description), so a conservative default bounds the case where a GQL
+    /// <c>profile</c> removes a whole class of follow-up <c>gramps_get</c> calls after a GOQL search.
+    /// Pagesize defaults to <see cref="GrampsOptions.GoqlDefaultPageSize"/>, not
+    /// <see cref="GrampsOptions.MaxPageSize"/>: <c>gramps_query</c> can match
+    /// a large part of the tree, so a conservative default bounds the case where a GOQL
     /// filter matches broadly, the same way <see cref="BuildForSearch"/> bounds search's common
-    /// case. The <c>gql</c> parameter itself is added by the caller.
+    /// case. The <c>rules</c> parameter itself is added by the caller.
     /// </summary>
-    public static List<KeyValuePair<string, string?>> BuildForGql(GrampsGqlRequest request, GrampsOptions options, string? objectType = null)
+    public static List<KeyValuePair<string, string?>> BuildForGoql(GrampsGoqlRequest request, GrampsOptions options, string? objectType = null)
     {
-        var query = BuildPagination(request.Page, request.PageSize, options, options.GqlDefaultPageSize);
+        var query = BuildPagination(request.Page, request.PageSize, options, options.GoqlDefaultPageSize);
         AppendShapingParameters(query, request.Profile, request.Extend, request.Keys, request.SkipKeys, options, objectType);
         return query;
     }

@@ -22,28 +22,28 @@ public sealed class GrampsApiClient(
         string path, GrampsTimelineRequest request, CancellationToken cancellationToken) =>
         ExecuteListAsync<T>(path, GrampsQueryBuilder.BuildForTimeline(request, options.Value), cancellationToken);
 
-    /// <summary>Filters a single object type's collection with a GQL expression, e.g.
-    /// <c>/api/people/?gql=child_ref_list.length%20%3E%3D%203</c>.</summary>
+    /// <summary>Filters a single object type's collection with a GOQL expression, e.g.
+    /// <c>len(families) &gt;= 3</c>, sent as a <c>MatchesQuery</c> filter rule.</summary>
     public Task<GrampsListResult<T>> QueryAsync<T>(
-        string path, GrampsGqlRequest request, CancellationToken cancellationToken) =>
-        ExecuteListAsync<T>(path, BuildGqlQuery(path, request), cancellationToken);
+        string path, GrampsGoqlRequest request, CancellationToken cancellationToken) =>
+        ExecuteListAsync<T>(path, BuildGoqlQuery(path, request), cancellationToken);
 
-    /// <summary>Counts objects matching a GQL expression, at the cost of one request with
+    /// <summary>Counts objects matching a GOQL expression, at the cost of one request with
     /// <c>pagesize=1</c> (every list response is expected to carry <c>x-total-count</c>). Unlike
     /// <see cref="ListAsync{T}"/>/<see cref="QueryAsync{T}"/>, this must never fall back to the
     /// returned item count when the header is missing — with <c>pagesize=1</c> that fallback would
     /// always be 1 regardless of the real match count, i.e. a plausible-looking wrong answer.</summary>
-    public async Task<int> CountAsync(string path, string gql, CancellationToken cancellationToken)
+    public async Task<int> CountAsync(string path, string goql, CancellationToken cancellationToken)
     {
         // Profile = "none": this call only reads the x-total-count header and discards the body,
-        // so resolving profile data upstream (BuildForGql's new default) would be wasted work.
-        var request = new GrampsGqlRequest { Gql = gql, PageSize = 1, Keys = ["handle"], Profile = "none" };
-        var query = BuildGqlQuery(path, request);
+        // so resolving profile data upstream (BuildForGoql's new default) would be wasted work.
+        var request = new GrampsGoqlRequest { Goql = goql, PageSize = 1, Keys = ["handle"], Profile = "none" };
+        var query = BuildGoqlQuery(path, request);
 
         var (_, total, statusCode, _, _) = await ExecuteRequestAsync<JsonElement>(path, query, cancellationToken);
         return total ?? throw new GrampsApiException(
             statusCode,
-            "Gramps API response for this GQL count had no x-total-count header, so the true count " +
+            "Gramps API response for this GOQL count had no x-total-count header, so the true count " +
             "cannot be determined — refusing to report the single-row page size as the total. This can " +
             "happen if a reverse proxy strips the header, or if the upstream Gramps Web version omits " +
             "it on this endpoint.");
@@ -124,40 +124,18 @@ public sealed class GrampsApiClient(
         return await ReadJsonOrEmptyAsync(response, cancellationToken);
     }
 
-    private const string SemanticSearchUnconfiguredMarker = "VECTOR_EMBEDDING_MODEL";
-
-    private const string SemanticSearchUnconfiguredMessage =
-        "Semantic search is not available: this Gramps Web instance has no VECTOR_EMBEDDING_MODEL " +
-        "configured upstream, so semantic=true always fails here. Retrying will not help — call " +
-        "gramps_search with semantic=false (the default) instead.";
-
-    public async Task<GrampsListResult<GrampsSearchHit>> SearchAsync(
+    public Task<GrampsListResult<GrampsSearchHit>> SearchAsync(
         GrampsSearchRequest request, CancellationToken cancellationToken)
     {
         var query = GrampsQueryBuilder.BuildForSearch(request, options.Value);
         query.Add(new KeyValuePair<string, string?>("query", request.Query));
-
-        if (request.Semantic)
-        {
-            query.Add(new KeyValuePair<string, string?>("semantic", "true"));
-        }
 
         if (request.Types is { Count: > 0 })
         {
             query.Add(new KeyValuePair<string, string?>("type", string.Join(',', request.Types)));
         }
 
-        try
-        {
-            return await ExecuteListAsync<GrampsSearchHit>("api/search/", query, cancellationToken);
-        }
-        catch (GrampsApiException ex) when (
-            request.Semantic &&
-            ex.StatusCode == HttpStatusCode.ServiceUnavailable &&
-            ex.Message.Contains(SemanticSearchUnconfiguredMarker, StringComparison.Ordinal))
-        {
-            throw new GrampsApiException(ex.StatusCode, SemanticSearchUnconfiguredMessage);
-        }
+        return ExecuteListAsync<GrampsSearchHit>("api/search/", query, cancellationToken);
     }
 
     public async Task<T> GetAsync<T>(string path, CancellationToken cancellationToken)
@@ -210,12 +188,18 @@ public sealed class GrampsApiClient(
         return items.Count > 0 ? items[0] : default;
     }
 
-    private List<KeyValuePair<string, string?>> BuildGqlQuery(string path, GrampsGqlRequest request)
+    private List<KeyValuePair<string, string?>> BuildGoqlQuery(string path, GrampsGoqlRequest request)
     {
-        var query = GrampsQueryBuilder.BuildForGql(request, options.Value, GrampsObjectTypes.FromPath(path));
-        query.Add(new KeyValuePair<string, string?>("gql", request.Gql));
+        var query = GrampsQueryBuilder.BuildForGoql(request, options.Value, GrampsObjectTypes.FromPath(path));
+        query.Add(new KeyValuePair<string, string?>("rules", BuildMatchesQueryRule(request.Goql)));
         return query;
     }
+
+    /// <summary>Wraps a GOQL expression in Gramps Web's <c>rules</c> filter JSON. Gramps Web API
+    /// 3.26 removed the older <c>gql</c> parameter; the <c>MatchesQuery</c> rule is its documented
+    /// replacement and exists since 3.23.</summary>
+    private static string BuildMatchesQueryRule(string goql) =>
+        JsonSerializer.Serialize(new { rules = new[] { new { name = "MatchesQuery", values = new[] { goql } } } });
 
     private async Task<GrampsListResult<T>> ExecuteListAsync<T>(
         string path, IReadOnlyList<KeyValuePair<string, string?>> query, CancellationToken cancellationToken)
